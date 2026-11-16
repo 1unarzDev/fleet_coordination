@@ -1,0 +1,97 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{amsmath,amssymb,graphicx,microtype,caption,booktabs,enumitem}
+\usepackage[colorlinks=true,linkcolor=black,urlcolor=blue!50!black]{hyperref}
+\usepackage{titlesec}
+\titleformat*{\section}{\large\bfseries}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\graphicspath{{../figures/}}
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=2pt,topsep=3pt}
+\pagestyle{plain}
+
+\begin{document}
+\begin{center}
+{\LARGE\bfseries The Wrong Gradient}\\[4pt]
+{\large Why robots that each do their best can make the team worse, and when the math stops describing them}\\[6pt]
+Liam Bray
+\end{center}
+
+\section*{The puzzle}
+Picture four delivery boats leaving the same dock for the same destination. There are two routes. Each starts or ends with a narrow canal that gets slower the more boats squeeze into it, and each has an open-water stretch that always takes 10 minutes. If the boats split two and two, each trip takes 14 minutes and the fleet spends 56 boat-minutes in total, the best possible.
+
+Now a one-minute shortcut opens between the two canals. One boat notices it can save three minutes by using it, so it does. But it now crowds a canal that other boats use, and the fleet's total rises to 57. The remaining boats each make the same sensible switch, one at a time, and the fleet ends up at 68 boat-minutes. Every boat is now slower than before, and none can do better by changing route on its own. \emph{Adding a route made everyone worse off.} This is Braess's paradox, also seen in real road networks.
+
+This project asks why that happens, how to fix it, and whether the explanation still holds for physical robots: boats with engines, momentum, sensors and unreliable radios.
+
+\section*{Why it happens: the boats follow the wrong number}
+Each boat cares about its own travel time. The team cares about the total. Mathematicians have shown that when every boat improves its own time, the boats together are always pushing down a hidden score called a \emph{potential}. The trouble is that the potential is not the team's total time.
+
+The picture below makes the difference concrete. Take one canal with three boats in it. The potential counts each boat at the delay the canal had \emph{when that boat arrived}: 2, then 4, then 6 minutes, a staircase. The team actually pays the delay \emph{everyone} feels now, 6 minutes for each of the three boats, a rectangle. Selfish boats shrink the staircase; the team pays the rectangle. The gap between them is the extra delay each newcomer forces on the boats already there, and no boat counts that cost when it decides.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.9\linewidth]{fig1_braess.pdf}
+\caption{(a) The four-boat network: dock $S$, destination $T$, junctions $A$ and $B$; the violet edge is the shortcut. (b) One canal with three boats: the staircase is what selfish choices minimize, the rectangle is what the team pays. (c) As boats switch to the shortcut one by one, the hidden score falls while the team's total time rises.}
+\end{figure}
+
+The fix is to make each boat pay for the delay it causes others, the way a congestion charge works. In the picture this means each boat pays a whole L-shaped strip (its own delay plus the extra it adds for everyone else) instead of one step. The strips fit together exactly into the rectangle, so the boats' hidden score \emph{becomes} the team's total, and selfish choices now help the team. For readers who like the math: the charge is a discrete derivative, $m(k)=F(k)-F(k-1)$ with $F(k)=k\,c(k)$ the canal's total cost, and adding up the charges telescopes back to $F(n)$, the fundamental theorem of calculus in discrete form.
+
+Whether a hidden score exists at all has a simple test, much like checking whether a force field is conservative in physics. Let two boats each switch routes and then switch back, a loop of four moves that returns everyone to where they started. If the boats' individual gains and losses around \emph{every} such loop add up to zero, a hidden score exists. If some loop leaves a leftover, none does. The useful part is that this test can be run on measured data.
+
+\section*{The experiment: a fleet of simulated competition boats}
+To test these ideas on something realistic, I built a simulator modelled on the RoboBoat student competition, in which autonomous boats complete six tasks on open water: passing a channel, following a buoy path, docking, a timed sprint, making deliveries, and returning home. From 2026 a team may enter two boats, so coordinating a small fleet is a real engineering question.
+
+The simulated boats are realistic where it matters:
+\begin{itemize}
+\item they move by physics: two thrusters, momentum, drag, water currents and limits on turning;
+\item they find tasks only through simulated cameras and laser range-finders;
+\item they share what they see over a radio that loses messages in bursts and delivers them late;
+\item every course is generated at random, so results do not depend on one layout.
+\end{itemize}
+
+\section*{Finding 1: whether the paradox happens depends on how traffic jams form}
+I built the four-boat network into the end of the course: after their tasks, the boats race home, and a shortcut can be opened. I measured how long each leg took with one to four boats, fed those times into the mathematical model, and the model predicted the paradox: opening the shortcut should cost the fleet about 14 seconds.
+
+The boats did the opposite: they were 6.7 seconds \emph{faster} with the shortcut open. The reason is how the channels work. A single-file channel lets boats through one at a time, so boats leaving it are already spaced out, and when they reach the next channel they barely wait. How long a channel takes depends not just on how many boats use it, but on \emph{how they arrive}, and that depends on the route they came from. The textbook model has no room for that.
+
+The loop test confirms it on the measured data. In the simulated fleet, some loops of route switches leave a leftover of 21.7 seconds, about six times what random noise produces, so no hidden score exists. There is even a loop in which every switch helps the boat making it, which means selfish boats would keep switching forever. When I changed the congestion to slow zones, where a crowd slows down together the way road traffic does, the paradox did appear: opening the shortcut cost the fleet 63 seconds.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.88\linewidth]{fig_physical.pdf}
+\caption{Grey diamonds: what the mathematical model predicted. Blue dots: what the simulated boats did. (a) With single-file channels the predicted slowdown reverses. (b) With slow zones the paradox appears. (c) Around 1{,}944 loops of route switches, the model's leftovers are all exactly zero, but the measured fleet's are often far above noise (dashed line).}
+\end{figure}
+
+\section*{Finding 2: trust your teammates' claims}
+Most of the time the boats are choosing tasks, not routes. Each boat announces which task it is heading for. A sensible-sounding idea is to doubt announcements that are a few seconds old, since the radio might have dropped a newer one. It backfired. Boats that doubted their teammates went after tasks someone else was already doing, wasting whole trips.
+
+The more readily a boat doubted, the worse the team did. Over 200 courses with four boats:
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+How readily a boat doubts a teammate's claim & wasted duplicate trips per run & task points\\\midrule
+as soon as the message is a little old & 7.1 & 2{,}307\\
+once the teammate is running late & 4.1 & 2{,}334\\
+only after 8 seconds of radio silence & 3.0 & 2{,}377\\
+never, until the teammate says it is done & 2.0 & 2{,}418\\\bottomrule
+\end{tabular}
+\end{center}
+The reason: boats announce when they will \emph{reach} a task, not when they will \emph{finish} it, so a teammate who looks late is usually still working. In this fleet, announcements were often incomplete but rarely wrong.
+
+\section*{Finding 3: coordination matters more as the fleet grows}
+With two boats, the number the competition allows, the strategies in which each boat decides for itself all scored about the same, and so did a central planner with perfect information. Two boats rarely want the same task, so there is little to coordinate; what matters is doing tasks well, searching efficiently and getting home on time.
+
+With four boats, duplicated effort becomes common and the strategies separate. A central planner that assigns every boat at once scored highest, about 160 task points above the strategy that doubted old messages. Its edge was mostly information rather than cleverness: the same planner running on one boat, knowing only what reached it by radio, did worse than the boats deciding for themselves.
+
+\section*{What to take away}
+Individually sensible choices can make a group worse off, and charging each member for the delay it causes others is the precise fix.
+
+For a team building a two-boat entry, the practical lesson is to announce which task each boat is taking, treat those announcements as binding until released, and resolve the rare clash at once, then put the engineering effort into doing tasks well rather than into elaborate allocation.
+
+For mathematicians, the lesson is that whether a group of robots plays a ``potential game'' need not be taken on faith. It can be measured by summing gains and losses around loops of decisions, and for these boats the answer was no.
+
+\section*{How the results were checked}
+Every comparison pairs strategies on identical simulated courses, which removes most of the luck. The main study's hypotheses and analysis were written down and fixed before the test data were generated. Results come from hundreds of courses, with standard corrections for testing many things at once. Two of the original hypotheses, that better travel-time estimates help and that doubting old messages helps, were not supported, and the paper reports them that way.
+\end{document}
